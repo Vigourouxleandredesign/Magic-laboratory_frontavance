@@ -11,6 +11,7 @@ import ThirdPersonCamera from "./ThirdPersonCamera";
 import LabCollision from "./LabCollision";
 import InteractionSystem from "./InteractionSystem";
 import InteractionOverlay from "./InteractionOverlay";
+import PostProcessing from "./PostProcessing";
 import Loader from "./Loader";
 
 const ENVIRONMENT_PRESETS = [
@@ -181,6 +182,8 @@ function Experience({ robotRef, onNearbyChange, interactionLockedRef }) {
         robotRef={robotRef}
         onNearbyChange={onNearbyChange}
       />
+
+      <PostProcessing />
     </>
   );
 }
