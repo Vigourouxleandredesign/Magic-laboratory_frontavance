@@ -1,14 +1,16 @@
 import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Environment } from "@react-three/drei";
+import { Physics } from "@react-three/rapier";
 import { folder, Leva, useControls } from "leva";
 import { LABORATORY, MAGIC_PORTAL, THIRD_PERSON_CAMERA, WALKING_ROBOT } from "../config/models";
+import { LEVA_ENABLED } from "../config/leva";
 import { DEFAULT_LIGHT, FLAME_INSTANCES } from "../config/lights";
 import Model from "./Model";
 import FlameLight from "./FlameLight";
 import WalkingRobot from "./WalkingRobot";
 import ThirdPersonCamera from "./ThirdPersonCamera";
-import LabCollision from "./LabCollision";
+import LabPhysics from "./LabPhysics";
 import InteractionSystem from "./InteractionSystem";
 import InteractionOverlay from "./InteractionOverlay";
 import PostProcessing from "./PostProcessing";
@@ -27,10 +29,7 @@ const ENVIRONMENT_PRESETS = [
   "warehouse",
 ];
 
-function Experience({ robotRef, onNearbyChange, interactionLockedRef }) {
-  const labRef = useRef();
-  const collisionRef = useRef(null);
-
+function Experience({ robotRef, onNearbyChange, interactionLockedRef, gravity }) {
   const controlsSchema = useMemo(
     () => ({
       Scène: folder({
@@ -149,33 +148,28 @@ function Experience({ robotRef, onNearbyChange, interactionLockedRef }) {
         />
       ))}
 
-      <Model
-        path={LABORATORY.path}
-        position={labPosition}
-        scale={labScale}
-        clone={false}
-        rootRef={labRef}
-      />
+      <Physics gravity={[0, -gravity, 0]} timeStep="vary" interpolate>
+        <Model
+          path={LABORATORY.path}
+          position={labPosition}
+          scale={labScale}
+          clone={false}
+        />
 
-      <LabCollision
-        labRef={labRef}
-        collisionRef={collisionRef}
-        margin={WALKING_ROBOT.defaultBoundsMargin}
-        key={`${labPosition.join(",")}-${labScale}`}
-      />
+        <LabPhysics position={labPosition} scale={labScale} />
+
+        <WalkingRobot
+          name="Robot"
+          robotRef={robotRef}
+          interactionLockedRef={interactionLockedRef}
+        />
+      </Physics>
 
       <Model
         path={MAGIC_PORTAL.path}
         position={portalPosition}
         rotationY={portalRotationY}
         scale={portalScale}
-      />
-
-      <WalkingRobot
-        name="Robot"
-        robotRef={robotRef}
-        collisionRef={collisionRef}
-        interactionLockedRef={interactionLockedRef}
       />
 
       <InteractionSystem
@@ -194,6 +188,15 @@ export default function Scene3D() {
   const [nearby, setNearby] = useState(null);
   const [active, setActive] = useState(null);
 
+  const { gravity } = useControls("Physique", {
+    gravity: {
+      value: WALKING_ROBOT.defaultGravity,
+      min: 1,
+      max: 20,
+      step: 0.5,
+    },
+  });
+
   const handleNearbyChange = useCallback((point) => {
     setNearby(point);
   }, []);
@@ -210,15 +213,16 @@ export default function Scene3D() {
 
   return (
     <>
-      <Leva
-        collapsed={false}
-        titleBar={{
-          title: "Scène 3D",
-          drag: true,
-          filter: true,
-        }}
-        hidden={import.meta.env.PROD}
-      />
+      {LEVA_ENABLED && (
+        <Leva
+          collapsed={false}
+          titleBar={{
+            title: "Scène 3D",
+            drag: true,
+            filter: true,
+          }}
+        />
+      )}
       <Canvas
         shadows
         dpr={[1, 1.5]}
@@ -234,6 +238,7 @@ export default function Scene3D() {
             robotRef={robotRef}
             onNearbyChange={handleNearbyChange}
             interactionLockedRef={interactionLockedRef}
+            gravity={gravity}
           />
         </Suspense>
       </Canvas>

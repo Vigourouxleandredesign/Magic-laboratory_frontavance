@@ -1,16 +1,13 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useAnimations } from "@react-three/drei";
+import { CapsuleCollider, RigidBody, useRapier } from "@react-three/rapier";
 import { useControls } from "leva";
 import * as THREE from "three";
 import { WALKING_ROBOT } from "../config/models";
-import { resolveRobotMovement } from "../utils/robotCollision";
+import { LAB_WALK_Y, ROBOT_SPAWN_CLEARANCE } from "../config/labColliders";
 
 const _moveDirection = new THREE.Vector3();
-const _from = new THREE.Vector3();
-const _to = new THREE.Vector3();
-
-const GROUND_Y = WALKING_ROBOT.defaultPosition[1];
 
 const KEY_BINDINGS = {
   forward: ["z", "Z", "ArrowUp"],
@@ -41,17 +38,17 @@ function applyKey(keys, key, pressed) {
 export default function WalkingRobot({
   name = "Robot",
   robotRef,
-  collisionRef,
   interactionLockedRef,
 }) {
-  const group = useRef();
+  const bodyRef = useRef();
+  const visualRef = useRef();
   const keys = useRef(createKeyState());
-  const velocityY = useRef(0);
   const grounded = useRef(true);
+  const { world, rapier } = useRapier();
   const { scene, animations } = useGLTF(WALKING_ROBOT.path, true);
-  const { actions } = useAnimations(animations, group);
+  const { actions } = useAnimations(animations, visualRef);
 
-  const { scale, moveSpeed, rotateSpeed, collisionRadius, jumpSpeed, gravity } =
+  const { scale, moveSpeed, rotateSpeed, collisionRadius, jumpSpeed, capsuleHeight } =
     useControls(name, {
       scale: {
         value: WALKING_ROBOT.defaultScale,
@@ -77,29 +74,34 @@ export default function WalkingRobot({
         max: 1,
         step: 0.01,
       },
+      capsuleHeight: {
+        value: WALKING_ROBOT.defaultCapsuleHeight,
+        min: 0.05,
+        max: 0.4,
+        step: 0.01,
+      },
       jumpSpeed: {
         value: WALKING_ROBOT.defaultJumpSpeed,
         min: 0.2,
         max: 5,
         step: 0.1,
       },
-      gravity: {
-        value: WALKING_ROBOT.defaultGravity,
-        min: 1,
-        max: 20,
-        step: 0.5,
-      },
     });
 
-  useLayoutEffect(() => {
-    if (!group.current) return;
+  const spawnPosition = useMemo(
+    () => [
+      WALKING_ROBOT.defaultPosition[0],
+      LAB_WALK_Y + ROBOT_SPAWN_CLEARANCE,
+      WALKING_ROBOT.defaultPosition[2],
+    ],
+    [],
+  );
 
-    group.current.position.set(...WALKING_ROBOT.defaultPosition);
-    group.current.rotation.y = THREE.MathUtils.degToRad(
+  useLayoutEffect(() => {
+    if (!visualRef.current) return;
+    visualRef.current.rotation.y = THREE.MathUtils.degToRad(
       WALKING_ROBOT.defaultRotationY,
     );
-    velocityY.current = 0;
-    grounded.current = true;
   }, []);
 
   useEffect(() => {
@@ -151,57 +153,92 @@ export default function WalkingRobot({
   }, []);
 
   useFrame((_, delta) => {
-    const robot = group.current;
-    if (!robot) return;
+    const body = bodyRef.current;
+    const visual = visualRef.current;
+    if (!body || !visual) return;
+
+    const walkAction = actions[WALKING_ROBOT.animationName];
 
     if (interactionLockedRef?.current) {
-      const walkAction = actions[WALKING_ROBOT.animationName];
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       if (walkAction) walkAction.paused = true;
       return;
     }
 
     const dt = Math.min(delta, 0.05);
     const { forward, backward, rotateLeft, rotateRight, jump } = keys.current;
-    const walkAction = actions[WALKING_ROBOT.animationName];
+
+    const translation = body.translation();
+
+    // Secours si le robot traverse le sol malgré les colliders
+    if (translation.y < LAB_WALK_Y - 0.6) {
+      body.setTranslation(
+        {
+          x: spawnPosition[0],
+          y: spawnPosition[1],
+          z: spawnPosition[2],
+        },
+        true,
+      );
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      return;
+    }
+
+    const rayOriginY = translation.y + capsuleHeight + collisionRadius;
+    const ray = new rapier.Ray(
+      { x: translation.x, y: rayOriginY, z: translation.z },
+      { x: 0, y: -1, z: 0 },
+    );
+    const hit = world.castRay(
+      ray,
+      capsuleHeight + collisionRadius + 0.12,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      body,
+    );
+    grounded.current = hit !== null;
+
+    let linvel = body.linvel();
+
+    const speed = Math.hypot(linvel.x, linvel.z);
+    const maxSpeed = moveSpeed * 1.8;
+    if (speed > maxSpeed) {
+      const s = maxSpeed / speed;
+      body.setLinvel(
+        { x: linvel.x * s, y: linvel.y, z: linvel.z * s },
+        true,
+      );
+      linvel = body.linvel();
+    }
 
     if (jump && grounded.current) {
-      velocityY.current = jumpSpeed;
-      grounded.current = false;
+      body.setLinvel({ x: linvel.x, y: jumpSpeed, z: linvel.z }, true);
       keys.current.jump = false;
+      grounded.current = false;
     }
 
-    if (!grounded.current || velocityY.current !== 0) {
-      velocityY.current -= gravity * dt;
-      robot.position.y += velocityY.current * dt;
-
-      if (robot.position.y <= GROUND_Y) {
-        robot.position.y = GROUND_Y;
-        velocityY.current = 0;
-        grounded.current = true;
-      }
-    }
-
-    if (rotateLeft) robot.rotation.y += rotateSpeed * dt;
-    if (rotateRight) robot.rotation.y -= rotateSpeed * dt;
+    if (rotateLeft) visual.rotation.y += rotateSpeed * dt;
+    if (rotateRight) visual.rotation.y -= rotateSpeed * dt;
 
     const move = Number(forward) - Number(backward);
+
     if (move !== 0) {
-      _from.copy(robot.position);
-      _moveDirection.set(0, 0, move).applyQuaternion(robot.quaternion);
+      _moveDirection.set(0, 0, move).applyQuaternion(visual.quaternion);
       _moveDirection.y = 0;
       if (_moveDirection.lengthSq() > 0) _moveDirection.normalize();
 
-      _to.copy(_from).addScaledVector(_moveDirection, moveSpeed * dt);
-
-      const resolved = resolveRobotMovement(
-        collisionRef?.current,
-        _from,
-        _to,
-        collisionRadius,
+      body.setLinvel(
+        {
+          x: _moveDirection.x * moveSpeed,
+          y: linvel.y,
+          z: _moveDirection.z * moveSpeed,
+        },
+        true,
       );
-      robot.position.x = resolved.x;
-      robot.position.z = resolved.z;
-      // Conserve Y (saut) — resolveRobotMovement ne doit pas le ramener au sol
+    } else if (grounded.current) {
+      body.setLinvel({ x: 0, y: linvel.y, z: 0 }, true);
     }
 
     if (walkAction) {
@@ -210,16 +247,32 @@ export default function WalkingRobot({
   });
 
   return (
-    <group
-      ref={(node) => {
-        group.current = node;
-        if (robotRef) {
-          if (typeof robotRef === "function") robotRef(node);
-          else robotRef.current = node;
-        }
-      }}
+    <RigidBody
+      ref={bodyRef}
+      position={spawnPosition}
+      colliders={false}
+      enabledRotations={[false, false, false]}
+      canSleep={false}
+      linearDamping={2.5}
+      angularDamping={1}
+      friction={0.85}
+      restitution={0}
     >
-      <primitive object={scene} scale={scale} />
-    </group>
+      <CapsuleCollider
+        args={[capsuleHeight, collisionRadius]}
+        position={[0, capsuleHeight + collisionRadius, 0]}
+      />
+      <group
+        ref={(node) => {
+          visualRef.current = node;
+          if (robotRef) {
+            if (typeof robotRef === "function") robotRef(node);
+            else robotRef.current = node;
+          }
+        }}
+      >
+        <primitive object={scene} scale={scale} />
+      </group>
+    </RigidBody>
   );
 }
