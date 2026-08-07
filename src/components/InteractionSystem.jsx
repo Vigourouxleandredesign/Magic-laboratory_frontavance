@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { useControls } from "leva";
+import { useAppControls } from "../hooks/useAppControls";
 import * as THREE from "three";
 import { INTERACTABLES } from "../config/interactables";
 
@@ -12,7 +12,7 @@ export default function InteractionSystem({
 }) {
   const nearbyIdRef = useRef(null);
 
-  const positions = useControls("Interactions", {
+  const positions = useAppControls("Interactions", {
     book: { value: [...INTERACTABLES[0].position], step: 0.01 },
     character: { value: [...INTERACTABLES[1].position], step: 0.01 },
     throne: { value: [...INTERACTABLES[2].position], step: 0.01 },

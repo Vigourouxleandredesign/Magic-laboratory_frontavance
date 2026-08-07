@@ -2,9 +2,10 @@ import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Environment } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
-import { folder, Leva, useControls } from "leva";
+import { folder, Leva } from "leva";
 import { LABORATORY, MAGIC_PORTAL, THIRD_PERSON_CAMERA, WALKING_ROBOT } from "../config/models";
 import { LEVA_ENABLED } from "../config/leva";
+import { useAppControls } from "../hooks/useAppControls";
 import { DEFAULT_LIGHT, FLAME_INSTANCES } from "../config/lights";
 import Model from "./Model";
 import FlameLight from "./FlameLight";
@@ -114,7 +115,7 @@ function Experience({ robotRef, onNearbyChange, interactionLockedRef, gravity })
     portalPosition,
     portalRotationY,
     portalScale,
-  } = useControls(controlsSchema);
+  } = useAppControls(controlsSchema);
 
   return (
     <>
@@ -188,7 +189,7 @@ export default function Scene3D() {
   const [nearby, setNearby] = useState(null);
   const [active, setActive] = useState(null);
 
-  const { gravity } = useControls("Physique", {
+  const { gravity } = useAppControls("Physique", {
     gravity: {
       value: WALKING_ROBOT.defaultGravity,
       min: 1,
@@ -213,16 +214,15 @@ export default function Scene3D() {
 
   return (
     <>
-      {LEVA_ENABLED && (
-        <Leva
-          collapsed={false}
-          titleBar={{
-            title: "Scène 3D",
-            drag: true,
-            filter: true,
-          }}
-        />
-      )}
+      <Leva
+        hidden={!LEVA_ENABLED}
+        collapsed={false}
+        titleBar={{
+          title: "Scène 3D",
+          drag: true,
+          filter: true,
+        }}
+      />
       <Canvas
         shadows
         dpr={[1, 1.5]}

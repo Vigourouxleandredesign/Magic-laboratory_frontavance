@@ -1,6 +1,6 @@
-import { useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { folder, useControls } from "leva";
+import { LEVA_ENABLED, levaPanelOptions } from "../config/leva";
 import {
   buildColliderLevaSchema,
   DEFAULT_FLOOR,
@@ -8,6 +8,29 @@ import {
   DEFAULT_WALLS,
   readColliderFromControls,
 } from "../config/labColliders";
+
+function StaticColliders() {
+  const items = [...DEFAULT_WALLS, ...DEFAULT_OBJECTS];
+
+  return (
+    <>
+      <CuboidCollider
+        args={DEFAULT_FLOOR.halfExtents}
+        position={DEFAULT_FLOOR.position}
+      />
+      {items.map(
+        (item) =>
+          item.enabled && (
+            <CuboidCollider
+              key={item.id}
+              args={item.halfExtents}
+              position={item.position}
+            />
+          ),
+      )}
+    </>
+  );
+}
 
 function DebugBox({ position, halfExtents, color = "#00ffff" }) {
   return (
@@ -24,40 +47,11 @@ function DebugBox({ position, halfExtents, color = "#00ffff" }) {
   );
 }
 
-function ColliderBoxes({ items, showDebug, debugColor }) {
-  return (
-    <>
-      {items.map(
-        (item) =>
-          item.enabled && (
-            <CuboidCollider
-              key={item.id}
-              args={item.halfExtents}
-              position={item.position}
-            />
-          ),
-      )}
-
-      {showDebug &&
-        items.map(
-          (item) =>
-            item.enabled && (
-              <DebugBox
-                key={`debug-${item.id}`}
-                position={item.position}
-                halfExtents={item.halfExtents}
-                color={debugColor}
-              />
-            ),
-        )}
-    </>
-  );
-}
-
-export default function LabPhysics({ position = [0, 0, 0], scale = 1 }) {
-  const levaSchema = useMemo(
-    () => ({
-      showDebug: { value: true, label: "Afficher cubes debug" },
+function LevaColliders() {
+  const controls = useControls(
+    "Collisions",
+    {
+      showDebug: { value: false, label: "Afficher cubes debug" },
       Sol: folder({
         floorPosition: {
           value: DEFAULT_FLOOR.position,
@@ -72,11 +66,9 @@ export default function LabPhysics({ position = [0, 0, 0], scale = 1 }) {
       }),
       ...buildColliderLevaSchema(DEFAULT_WALLS, "wall"),
       Objets: folder(buildColliderLevaSchema(DEFAULT_OBJECTS, "obj")),
-    }),
-    [],
+    },
+    { collapsed: false, ...levaPanelOptions },
   );
-
-  const controls = useControls("Collisions", levaSchema, { collapsed: false });
 
   const walls = DEFAULT_WALLS.map((wall) =>
     readColliderFromControls(controls, wall, "wall"),
@@ -86,6 +78,70 @@ export default function LabPhysics({ position = [0, 0, 0], scale = 1 }) {
   );
 
   return (
+    <>
+      <CuboidCollider
+        args={controls.floorHalfExtents}
+        position={controls.floorPosition}
+      />
+
+      {walls.map(
+        (wall) =>
+          wall.enabled && (
+            <CuboidCollider
+              key={wall.id}
+              args={wall.halfExtents}
+              position={wall.position}
+            />
+          ),
+      )}
+
+      {objects.map(
+        (obj) =>
+          obj.enabled && (
+            <CuboidCollider
+              key={obj.id}
+              args={obj.halfExtents}
+              position={obj.position}
+            />
+          ),
+      )}
+
+      {controls.showDebug && (
+        <group>
+          <DebugBox
+            position={controls.floorPosition}
+            halfExtents={controls.floorHalfExtents}
+            color="#44ff88"
+          />
+          {walls.map(
+            (wall) =>
+              wall.enabled && (
+                <DebugBox
+                  key={`debug-${wall.id}`}
+                  position={wall.position}
+                  halfExtents={wall.halfExtents}
+                />
+              ),
+          )}
+          {objects.map(
+            (obj) =>
+              obj.enabled && (
+                <DebugBox
+                  key={`debug-${obj.id}`}
+                  position={obj.position}
+                  halfExtents={obj.halfExtents}
+                  color="#ffaa44"
+                />
+              ),
+          )}
+        </group>
+      )}
+    </>
+  );
+}
+
+export default function LabPhysics({ position = [0, 0, 0], scale = 1 }) {
+  return (
     <RigidBody
       type="fixed"
       position={position}
@@ -93,21 +149,7 @@ export default function LabPhysics({ position = [0, 0, 0], scale = 1 }) {
       colliders={false}
       friction={0.85}
     >
-      <CuboidCollider
-        args={controls.floorHalfExtents}
-        position={controls.floorPosition}
-      />
-
-      <ColliderBoxes items={walls} showDebug={controls.showDebug} debugColor="#00ffff" />
-      <ColliderBoxes items={objects} showDebug={controls.showDebug} debugColor="#ffaa44" />
-
-      {controls.showDebug && (
-        <DebugBox
-          position={controls.floorPosition}
-          halfExtents={controls.floorHalfExtents}
-          color="#44ff88"
-        />
-      )}
+      {LEVA_ENABLED ? <LevaColliders /> : <StaticColliders />}
     </RigidBody>
   );
 }

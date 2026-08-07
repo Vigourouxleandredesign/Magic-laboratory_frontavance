@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { useControls } from "leva";
+import { useAppControls } from "../hooks/useAppControls";
 import { DEFAULT_FLAME } from "../config/lights";
 
 export default function FlameLight({
@@ -21,7 +21,7 @@ export default function FlameLight({
     flickerAmount,
     coreVisible,
     coreSize,
-  } = useControls(name, {
+  } = useAppControls(name, {
     position: { value: defaults.position, step: 0.01 },
     intensity: { value: defaults.intensity, min: 0, max: 20, step: 0.1 },
     color: { value: defaults.color },

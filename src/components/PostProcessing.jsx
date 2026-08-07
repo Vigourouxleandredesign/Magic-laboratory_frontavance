@@ -8,7 +8,8 @@ import {
   Noise,
 } from "@react-three/postprocessing";
 import { BlendFunction } from "postprocessing";
-import { folder, useControls } from "leva";
+import { folder } from "leva";
+import { useAppControls } from "../hooks/useAppControls";
 
 const DEFAULT_POST = {
   enabled: true,
@@ -134,7 +135,7 @@ export default function PostProcessing() {
     saturation,
     noiseEnabled,
     noiseOpacity,
-  } = useControls(schema);
+  } = useAppControls(schema);
 
   if (!enabled) return null;
 

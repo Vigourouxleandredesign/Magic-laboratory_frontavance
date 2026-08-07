@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useControls } from "leva";
+import { useAppControls } from "../hooks/useAppControls";
 import * as THREE from "three";
 import { THIRD_PERSON_CAMERA } from "../config/models";
 
@@ -18,7 +18,7 @@ export default function ThirdPersonCamera({
   const initialized = useRef(false);
 
   const { distance, height, lookAhead, lookAtHeight, smoothness, fov, near, far } =
-    useControls(name, {
+    useAppControls(name, {
       distance: {
         value: THIRD_PERSON_CAMERA.distance,
         min: 0.05,

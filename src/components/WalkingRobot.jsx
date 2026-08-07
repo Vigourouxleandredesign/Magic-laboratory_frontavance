@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useAnimations } from "@react-three/drei";
 import { CapsuleCollider, RigidBody, useRapier } from "@react-three/rapier";
-import { useControls } from "leva";
+import { useAppControls } from "../hooks/useAppControls";
 import * as THREE from "three";
 import { WALKING_ROBOT } from "../config/models";
 import { LAB_WALK_Y, ROBOT_SPAWN_CLEARANCE } from "../config/labColliders";
@@ -49,7 +49,7 @@ export default function WalkingRobot({
   const { actions } = useAnimations(animations, visualRef);
 
   const { scale, moveSpeed, rotateSpeed, collisionRadius, jumpSpeed, capsuleHeight } =
-    useControls(name, {
+    useAppControls(name, {
       scale: {
         value: WALKING_ROBOT.defaultScale,
         min: 0.01,

@@ -9,3 +9,9 @@
 body {
   margin: 0;
 }
+
+/* Leva masqué par défaut — activer avec VITE_SHOW_LEVA=true dans .env.local */
+body:not([data-leva="true"]) [class*="leva__root"] {
+  display: none !important;
+  pointer-events: none !important;
+}
